@@ -1,4 +1,16 @@
+# Next.js
 node_modules/
 .next/
 out/
-.env*
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key

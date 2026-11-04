@@ -1,0 +1,4 @@
+order_id,order_date,status
+O1,2026-10-01,completed
+O2,2026-10-02,completed
+O3,2026-10-03,cancelled
