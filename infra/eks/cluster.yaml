@@ -1,0 +1,21 @@
+
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: businessiq-dev
+  region: us-east-2
+  version: "1.36"
+
+vpc:
+  nat:
+    gateway: Disable
+
+managedNodeGroups:
+  - name: api-nodes
+    instanceType: m7i-flex.large
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 1
+    volumeSize: 20
+    privateNetworking: false
