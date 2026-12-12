@@ -3,11 +3,13 @@ import psycopg
 
 def get_business_metrics():
     with psycopg.connect(
-        host="localhost",
-        port=5432,
-        dbname="businessiq",
-        user="postgres",
-        password=os.environ["PGPASSWORD"]
+        host=os.getenv("PGHOST", "localhost"),
+        port=int(os.getenv("PGPORT", "5432")),
+        dbname=os.getenv("PGDATABASE", "businessiq"),
+        user=os.getenv("PGUSER", "postgres"),
+        password=os.environ["PGPASSWORD"],
+        sslmode=os.getenv("PGSSLMODE", "prefer")
+
     ) as conn:
 
         with conn.cursor() as cur:

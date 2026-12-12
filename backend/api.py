@@ -14,3 +14,7 @@ app.add_middleware(
 @app.get("/metrics")
 def metrics():
     return get_business_metrics()
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
