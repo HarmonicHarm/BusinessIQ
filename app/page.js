@@ -21,7 +21,8 @@ export default function Home() {
 
     if (type === "overview") {
       try {
-        const response = await fetch("http://localhost:8000/metrics");
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+        const response = await fetch(`${apiUrl}/metrics`);
 
         if (!response.ok) {
           throw new Error("Failed to retrieve metrics");
