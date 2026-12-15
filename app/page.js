@@ -1,41 +1,66 @@
 "use client";
 import { useState } from "react";
+import Papaparse from "papaparse";
 
 export default function Home() {
   const [data, setData] = useState("None");
   const [file, setFile] = useState("None");
   const [analysis, setAnalysis] = useState(null);
   const [metrics, setMetrics] = useState(null);
-  function exdata(){
+  const [dataset, setDataset] = useState(null);
+  const [selectedTable, setSelectedTable] = useState("products");
+  const [uploadedPreview, setUploadedPreview] = useState(null);
+  async function exdata() {
     setData("Example Dataset");
     setFile(null);
     setAnalysis(null);
-  }
-  async function runAnalysis(type) {
-    if (data === "None") {
-      setAnalysis("noData");
-      return;
-    }
+    setMetrics(null);
+    setDataset(null);
+    setSelectedTable("products");
 
-    setAnalysis(type);
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+      const response = await fetch(`${apiUrl}/dataset`);
 
-    if (type === "overview") {
-      try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-        const response = await fetch(`${apiUrl}/metrics`);
-
-        if (!response.ok) {
-          throw new Error("Failed to retrieve metrics");
-        }
-
-        const results = await response.json();
-        setMetrics(results);
-      } catch (error) {
-        console.error(error);
-        setMetrics(null);
-        setAnalysis("error");
+      if (!response.ok) {
+        throw new Error("Failed to retrieve dataset");
       }
+
+      setDataset(await response.json());
+    } catch (error) {
+      console.error(error);
     }
+  }
+    async function runAnalysis(type) {
+      if (data === "None") {
+        setAnalysis("noData");
+        return;
+      }
+      if (data !== "Example Dataset") {
+        setMetrics(null);
+        setAnalysis("unsupportedDataset");
+        return;
+      }
+      
+      setAnalysis(type);
+
+      if (type === "overview") {
+        try {
+          const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+          const response = await fetch(`${apiUrl}/metrics`);
+
+          if (!response.ok) {
+            throw new Error("Failed to retrieve metrics");
+          }
+
+          const results = await response.json();
+          setMetrics(results);
+        } catch (error) {
+          console.error(error);
+          setMetrics(null);
+          setAnalysis("error");
+        }
+      }
   }
   return (
     <main>
@@ -66,6 +91,40 @@ export default function Home() {
       />
 
       <p>Selected Dataset: {data}</p>
+      {data === "Example Dataset" && dataset && (
+        <div>
+          <h2>Dataset Preview</h2>
+
+          {Object.keys(dataset).map((table) => (
+            <button
+              key={table}
+              onClick={() => setSelectedTable(table)}
+            >
+              {table} ({dataset[table].count})
+            </button>
+          ))}
+
+          <table border="1">
+            <thead>
+              <tr>
+                {dataset[selectedTable].columns.map((column) => (
+                  <th key={column}>{column}</th>
+                ))}
+              </tr>
+            </thead>
+
+            <tbody>
+              {dataset[selectedTable].rows.map((row, index) => (
+                <tr key={index}>
+                  {row.map((value, i) => (
+                    <td key={i}>{value}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <h2>Choose an Analysis</h2>
 
       <button onClick={() => runAnalysis("overview")}>
@@ -80,11 +139,16 @@ export default function Home() {
       Sales Forecast
       </button>
 
-      <button onClick={() => runsAnalysis("ai")}>
+      <button onClick={() => runAnalysis("ai")}>
       AI Insights
       </button>
 
       <h2>Analysis Results</h2>
+      
+      
+      {analysis === "unsupportedDataset" && (
+        <p>Analysis of custom datasets is not supported yet.</p>
+      )}
 
       {analysis === null && (
         <p>Select an analysis to see results.</p>

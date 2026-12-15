@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from db import get_business_metrics
+from db import get_business_metrics, get_dataset
 
 app = FastAPI()
 
@@ -18,3 +18,7 @@ def metrics():
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+@app.get("/dataset")
+def dataset():
+    return get_dataset()
