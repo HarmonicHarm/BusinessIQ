@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: fastapi
-          image: 267924476972.dkr.ecr.us-east-2.amazonaws.com/businessiq-api:v2
+          image: 267924476972.dkr.ecr.us-east-2.amazonaws.com/businessiq-api:v3
           ports:
             - containerPort: 8000
           env:
