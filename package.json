@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "next": "latest",
+    "papaparse": "^5.7.2",
     "react": "latest",
     "react-dom": "latest"
   }
