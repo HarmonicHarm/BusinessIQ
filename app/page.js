@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Papaparse from "papaparse";
+import Papa from "papaparse";
 
 export default function Home() {
   const [data, setData] = useState("None");
