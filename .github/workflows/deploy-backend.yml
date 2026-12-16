@@ -1,0 +1,113 @@
+name: Deploy BusinessIQ Backend
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-backend.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: businessiq-backend-deployment
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: businessiq
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d businessiq -h 127.0.0.1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      PGHOST: localhost
+      PGDATABASE: businessiq
+      PGUSER: postgres
+      PGPASSWORD: ci-test-password
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Initialize test database
+        working-directory: backend
+        env:
+          DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d businessiq -v ON_ERROR_STOP=1 < sql/schema.sql
+
+          for table in products orders order_items; do
+            docker exec -i "$DB_CONTAINER" psql -U postgres -d businessiq -v ON_ERROR_STOP=1 -c "\copy $table FROM STDIN CSV HEADER" < "data/$table.csv"
+          done
+
+      - name: Run tests
+        working-directory: backend
+        run: uv run --frozen --python 3.13 python -m pytest
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      AWS_REGION: us-east-2
+      ECR_REGISTRY: 267924476972.dkr.ecr.us-east-2.amazonaws.com
+      IMAGE: 267924476972.dkr.ecr.us-east-2.amazonaws.com/businessiq-api:${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Authenticate with AWS
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: arn:aws:iam::267924476972:role/BusinessIQGitHubDeployRole
+          aws-region: us-east-2
+
+      - name: Login to ECR
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" |
+          docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+      - name: Build Docker image
+        run: docker build -t "$IMAGE" ./backend
+
+      - name: Push Docker image
+        run: docker push "$IMAGE"
+
+      - name: Install kubectl
+        uses: Azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
+        with:
+          version: "v1.36.1"
+
+      - name: Connect to EKS
+        run: |
+          aws eks update-kubeconfig \
+            --name businessiq-dev \
+            --region us-east-2
+
+      - name: Deploy backend
+        run: |
+          kubectl set image deployment/businessiq-api fastapi="$IMAGE" -n default
+
+      - name: Verify deployment
+        run: |
+          kubectl rollout status deployment/businessiq-api -n default --timeout=180s
