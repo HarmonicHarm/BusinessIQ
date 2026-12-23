@@ -98,6 +98,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "botocore", extra = ["crt"] },
+    { name = "httpx" },
 ]
 
 [package.metadata]
@@ -114,7 +115,10 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "botocore", extras = ["crt"], specifier = ">=1.45.2" }]
+dev = [
+    { name = "botocore", extras = ["crt"], specifier = ">=1.45.2" },
+    { name = "httpx", specifier = ">=0.29.0" },
+]
 
 [[package]]
 name = "boto3"
