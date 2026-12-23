@@ -22,12 +22,27 @@ const overviewRequiredColumns = [
   "status"
 ];
 
+const exampleDatasets = {
+  coffee: {
+    name: "Coffee & Tea",
+    description: "2 products | 3 orders | 3 days of sales",
+    defaultTable: "products"
+  },
+  electronics: {
+    name: "Electronics Store",
+    description:
+      "20 products | 4,000 orders | January 2024 – December 2025",
+    defaultTable: "transactions"
+  }
+};
+
 export default function Home() {
   // Dataset state
   const [data, setData] = useState("None");
   const [file, setFile] = useState(null);
   const [dataset, setDataset] = useState(null);
   const [selectedTable, setSelectedTable] = useState("products");
+  const [selectedExample, setSelectedExample] = useState("");
   const [datasetLoading, setDatasetLoading] = useState(false);
   const [datasetError, setDatasetError] = useState(null);
 
@@ -65,7 +80,7 @@ export default function Home() {
     setAnalysisError(null);
   }
 
-  // Reset confirmed mappings and standardized data
+  // Reset standardized data
   function resetConfirmation() {
     setMappingsConfirmed(false);
     setStandardizedData(null);
@@ -93,24 +108,29 @@ export default function Home() {
     return `${Number(value).toFixed(2)}%`;
   }
 
-  // Load example dataset
-  async function exdata() {
-    if (busy) return;
+  // Load selected example dataset
+  async function exdata(example) {
+    if (busy || !exampleDatasets[example]) return;
 
-    setData("Example Dataset");
+    const selected = exampleDatasets[example];
+
+    setSelectedExample(example);
+    setData(selected.name);
     setFile(null);
     setDataset(null);
-    setSelectedTable("products");
     setMappings([]);
     setMappingError(null);
     setDatasetError(null);
     setDatasetLoading(true);
+    setSelectedTable(selected.defaultTable);
 
     resetConfirmation();
     resetAnalysis();
 
     try {
-      const response = await fetch(`${apiUrl}/dataset`);
+      const response = await fetch(
+        `${apiUrl}/dataset?example=${example}`
+      );
 
       if (!response.ok) {
         throw new Error("Failed to retrieve example dataset");
@@ -118,12 +138,39 @@ export default function Home() {
 
       const result = await response.json();
 
+      if (!result[selected.defaultTable]) {
+        throw new Error("Unexpected dataset format");
+      }
+
       setDataset(result);
+
     } catch (error) {
       setDatasetError(error.message);
+      setSelectedExample("");
+      setData("None");
     } finally {
       setDatasetLoading(false);
     }
+  }
+
+  // Handle uploaded CSV
+  function handleFileUpload(event) {
+    const selectedFile = event.target.files[0];
+
+    if (selectedFile) {
+      setSelectedExample("");
+      setFile(selectedFile);
+      setData(selectedFile.name);
+      setMappings([]);
+      setMappingError(null);
+      setDataset(null);
+      setDatasetError(null);
+
+      resetConfirmation();
+      resetAnalysis();
+    }
+
+    event.target.value = "";
   }
 
   // Extract mapped columns
@@ -144,7 +191,7 @@ export default function Home() {
   const mappingsValid =
     mappedColumns.length > 0 && duplicateColumns.length === 0;
 
-  // Identify missing Business Overview columns
+  // Check Business Overview requirements
   const missingOverviewColumns = overviewRequiredColumns.filter(
     (column) => !mappedColumns.includes(column)
   );
@@ -163,7 +210,7 @@ export default function Home() {
     );
   }
 
-  // Generate AI mapping suggestions
+  // Generate AI column mapping suggestions
   async function generateMappings() {
     if (!file || busy) return;
 
@@ -247,19 +294,19 @@ export default function Home() {
     }
   }
 
-  // Analyze example or uploaded datasets
+  // Run business analysis
   async function runAnalysis(type) {
     if (busy) return;
 
     resetAnalysis();
 
-    // Ensure a dataset has been selected
-    if (data === "None") {
+    // Check dataset selection
+    if (!selectedExample && !file) {
       setAnalysis("noData");
       return;
     }
 
-    // Ensure uploaded mappings are confirmed
+    // Check uploaded mappings
     if (file && !mappingsConfirmed) {
       setAnalysis("mappingRequired");
       return;
@@ -271,7 +318,7 @@ export default function Home() {
       return;
     }
 
-    // Check minimum Business Overview requirements
+    // Check required columns
     if (file && missingOverviewColumns.length > 0) {
       setAnalysis("missingColumns");
       return;
@@ -283,12 +330,14 @@ export default function Home() {
     try {
       let response;
 
-      // Example dataset uses PostgreSQL
-      if (!file) {
-        response = await fetch(`${apiUrl}/metrics`);
+      // Analyze selected example dataset
+      if (selectedExample) {
+        response = await fetch(
+          `${apiUrl}/metrics?example=${selectedExample}`
+        );
       }
 
-      // Uploaded dataset uses Pandas
+      // Analyze uploaded dataset
       else {
         const formData = new FormData();
 
@@ -311,7 +360,7 @@ export default function Home() {
         );
       }
 
-      // Calculate AOV for example datasets if not provided
+      // Calculate average order value if missing
       const averageOrderValue =
         result.average_order_value ??
         (
@@ -344,23 +393,34 @@ export default function Home() {
 
       <p>Choose an example dataset or upload your own</p>
 
-      <button
-        onClick={exdata}
+      <select
+        value={selectedExample}
         disabled={busy}
+        aria-label="Choose example dataset"
+        onChange={(event) => exdata(event.target.value)}
       >
-        Use Example Dataset
-      </button>
+        <option value="" disabled>
+          Choose Example Dataset
+        </option>
 
-      <label htmlFor="csvUpload">
-        <button
-          type="button"
-          tabIndex={-1}
-          disabled={busy}
-          style={{ pointerEvents: "none" }}
-        >
-          Upload Your Own
-        </button>
-      </label>
+        <option value="coffee">
+          Coffee & Tea — 3 Orders
+        </option>
+
+        <option value="electronics">
+          Electronics Store — 4,000 Orders
+        </option>
+      </select>
+
+      {" "}
+
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => document.getElementById("csvUpload").click()}
+      >
+        Upload Your Own
+      </button>
 
       <input
         id="csvUpload"
@@ -368,26 +428,18 @@ export default function Home() {
         accept=".csv"
         disabled={busy}
         style={{ display: "none" }}
-        onChange={(event) => {
-          const selectedFile = event.target.files[0];
-
-          if (selectedFile) {
-            setFile(selectedFile);
-            setData(selectedFile.name);
-            setMappings([]);
-            setMappingError(null);
-            setDataset(null);
-            setDatasetError(null);
-
-            resetConfirmation();
-            resetAnalysis();
-          }
-
-          event.target.value = "";
-        }}
+        onChange={handleFileUpload}
       />
 
-      <p>Selected Dataset: {data}</p>
+      <p>
+        <strong>Selected Dataset:</strong> {data}
+      </p>
+
+      {selectedExample && (
+        <p>
+          {exampleDatasets[selectedExample].description}
+        </p>
+      )}
 
       {datasetLoading && (
         <p>Loading example dataset...</p>
@@ -401,7 +453,7 @@ export default function Home() {
 
       {/* Example dataset preview */}
 
-      {data === "Example Dataset" && dataset && (
+      {selectedExample && dataset?.[selectedTable] && (
         <div>
           <h2>Dataset Preview</h2>
 
@@ -409,10 +461,16 @@ export default function Home() {
             <button
               key={table}
               onClick={() => setSelectedTable(table)}
+              disabled={busy}
             >
-              {table} ({dataset[table].count})
+              {table} ({dataset[table].count.toLocaleString()})
             </button>
           ))}
+
+          <p>
+            Showing {dataset[selectedTable].rows.length} of{" "}
+            {dataset[selectedTable].count.toLocaleString()} rows
+          </p>
 
           <div style={{ overflowX: "auto" }}>
             <table border="1">
@@ -544,15 +602,11 @@ export default function Home() {
                     : "Confirm Mappings"}
               </button>
 
-              {/* Standardization errors */}
-
               {standardizationError && (
                 <p role="alert" style={{ color: "red" }}>
                   {standardizationError}
                 </p>
               )}
-
-              {/* Confirmation success */}
 
               {mappingsConfirmed && (
                 <p style={{ color: "green" }}>
@@ -572,7 +626,7 @@ export default function Home() {
 
           <p>
             Showing {standardizedData.preview.length} of{" "}
-            {standardizedData.row_count} rows |{" "}
+            {standardizedData.row_count.toLocaleString()} rows |{" "}
             {standardizedData.column_count} columns
           </p>
 
@@ -605,7 +659,7 @@ export default function Home() {
             </table>
           </div>
 
-          {/* Business Overview compatibility */}
+          {/* Analysis compatibility */}
 
           <h3>Analysis Compatibility</h3>
 
@@ -638,13 +692,6 @@ export default function Home() {
         onClick={() => runAnalysis("overview")}
       >
         Business Overview
-      </button>
-
-      <button
-        disabled={busy}
-        onClick={() => runAnalysis("inventory")}
-      >
-        Inventory Analysis
       </button>
 
       <button
@@ -706,11 +753,13 @@ export default function Home() {
           </p>
 
           <p>
-            Completed Orders: {metrics.completed_orders}
+            Completed Orders:{" "}
+            {metrics.completed_orders.toLocaleString()}
           </p>
 
           <p>
-            Units Sold: {metrics.units_sold}
+            Units Sold:{" "}
+            {metrics.units_sold.toLocaleString()}
           </p>
 
           <p>
@@ -740,15 +789,13 @@ export default function Home() {
         </div>
       )}
 
-      {/* Future analysis features */}
-
-      {analysis === "inventory" && (
-        <p>Inventory analysis will be implemented later.</p>
-      )}
+      {/* Sales forecasting */}
 
       {analysis === "forecast" && (
-        <p>Sales forecasting will be implemented later.</p>
+        <p>Sales forecasting will be implemented next.</p>
       )}
+
+      {/* AI insights */}
 
       {analysis === "ai" && (
         <p>AI insights will be implemented later.</p>

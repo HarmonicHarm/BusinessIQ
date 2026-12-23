@@ -7,7 +7,7 @@ COPY pyproject.toml uv.lock ./
 RUN pip install --no-cache-dir uv \
     && uv sync --frozen --no-dev
 
-COPY api.py db.py analysis.py ingestion.py standardization.py uploaded_analysis.py ./
+COPY api.py db.py analysis.py ingestion.py standardization.py uploaded_analysis.py examples.py forecasting.py ./
 
 COPY sql/ ./sql/
 COPY data/ ./data/

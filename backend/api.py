@@ -1,5 +1,9 @@
 import csv
 import json
+from examples import (
+    get_electronics_preview,
+    get_electronics_metrics
+)
 
 from fastapi import FastAPI, UploadFile, HTTPException, Form
 from fastapi.middleware.cors import CORSMiddleware
@@ -96,16 +100,34 @@ def health():
 
 # Example dataset business metrics
 @app.get("/metrics")
-def metrics():
+def metrics(example: str = "coffee"):
 
-    return get_business_metrics()
+    if example == "coffee":
+        return get_business_metrics()
+
+    if example == "electronics":
+        return get_electronics_metrics()
+
+    raise HTTPException(
+        status_code=400,
+        detail="Unknown example dataset"
+    )
 
 
 # Example dataset preview
 @app.get("/dataset")
-def dataset():
+def dataset(example: str = "coffee"):
 
-    return get_dataset()
+    if example == "coffee":
+        return get_dataset()
+
+    if example == "electronics":
+        return get_electronics_preview()
+
+    raise HTTPException(
+        status_code=400,
+        detail="Unknown example dataset"
+    )
 
 
 # AI-powered column mapping
