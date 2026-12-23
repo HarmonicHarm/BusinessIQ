@@ -14,3 +14,5 @@ __pycache__/
 .env.*
 *.pem
 *.key
+# Local deployment configuration
+infra/k3s/traefik-config.yaml

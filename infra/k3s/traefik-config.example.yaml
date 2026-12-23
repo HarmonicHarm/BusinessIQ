@@ -1,0 +1,19 @@
+﻿apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    persistence:
+      enabled: true
+      size: 128Mi
+      storageClass: local-path
+      path: /data
+    additionalArguments:
+      - "--certificatesresolvers.letsencrypt.acme.email=YOUR_EMAIL_HERE"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/data/acme.json"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
+      - "--certificatesresolvers.letsencrypt.acme.profile=shortlived"
+      - "--certificatesresolvers.letsencrypt.acme.certificatesduration=160"
+      - "--certificatesresolvers.letsencrypt.acme.disablecommonname=true"

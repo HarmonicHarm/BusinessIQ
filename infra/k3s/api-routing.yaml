@@ -1,0 +1,35 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: businessiq-cors
+  namespace: businessiq
+spec:
+  headers:
+    accessControlAllowMethods:
+      - GET
+      - OPTIONS
+    accessControlAllowOriginList:
+      - "https://businessanalytics.amplify.app"
+      - "http://localhost:3000"
+    accessControlAllowHeaders:
+      - Content-Type
+    accessControlMaxAge: 600
+    addVaryHeader: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: businessiq-api
+  namespace: businessiq
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: (Path(`/metrics`) || Path(`/dataset`)) && (Method(`GET`) || Method(`OPTIONS`))
+      kind: Rule
+      middlewares:
+        - name: businessiq-cors
+      services:
+        - name: businessiq-api
+          port: 80
+  tls: {}
