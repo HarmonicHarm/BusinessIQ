@@ -17,7 +17,11 @@ def metrics():
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "service": "BusinessIQ API",
+        "version": "1.1.0"
+    }
 
 @app.get("/dataset")
 def dataset():
