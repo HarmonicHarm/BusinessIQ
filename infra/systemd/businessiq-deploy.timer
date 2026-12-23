@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for new BusinessIQ releases every 2 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+AccuracySec=10s
+Unit=businessiq-deploy.service
+
+[Install]
+WantedBy=timers.target

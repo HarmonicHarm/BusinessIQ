@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh BusinessIQ ECR credentials every 6 hours
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=6h
+Unit=businessiq-ecr.service
+
+[Install]
+WantedBy=timers.target

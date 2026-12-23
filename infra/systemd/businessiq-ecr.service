@@ -1,0 +1,10 @@
+[Unit]
+Description=BusinessIQ ECR Credential Renewal
+After=network-online.target k3s.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/businessiq-refresh-ecr
+Restart=on-failure
+RestartSec=300

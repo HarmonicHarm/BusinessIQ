@@ -14,10 +14,12 @@ spec:
       labels:
         app: businessiq-api
     spec:
+      imagePullSecrets:
+        - name: ecr-secret
       containers:
         - name: fastapi
-          image: 267924476972.dkr.ecr.us-east-2.amazonaws.com/businessiq-api:ad6bab755955871a27e20672270d94195b2434b8
-          imagePullPolicy: Never
+          image: 267924476972.dkr.ecr.us-east-2.amazonaws.com/businessiq-api@sha256:16603da6043d48f2c46d7e466acff140ccca09f5b00197c2b2c4439f81717978
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
           env:
