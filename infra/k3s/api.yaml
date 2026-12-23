@@ -23,6 +23,11 @@ spec:
           ports:
             - containerPort: 8000
           env:
+            - name: GOOGLE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gemini-secret
+                  key: GOOGLE_API_KEY
             - name: PGHOST
               value: "postgres"
             - name: PGPORT

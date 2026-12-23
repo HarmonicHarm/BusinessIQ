@@ -10,6 +10,9 @@ export default function Home() {
   const [dataset, setDataset] = useState(null);
   const [selectedTable, setSelectedTable] = useState("products");
   const [uploadedPreview, setUploadedPreview] = useState(null);
+  const [mappings, setMappings] = useState([]);
+  const [mappingLoading, setMappingLoading] = useState(false);
+  const [mappingError, setMappingError] = useState(null);
   async function exdata() {
     setData("Example Dataset");
     setFile(null);
@@ -17,6 +20,8 @@ export default function Home() {
     setMetrics(null);
     setDataset(null);
     setSelectedTable("products");
+    setMappings([]);
+    setMappingError(null);
 
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -31,6 +36,38 @@ export default function Home() {
       console.error(error);
     }
   }
+    async function generateMappings() {
+      if (!file || mappingLoading) return;
+
+      setMappingLoading(true);
+      setMappingError(null);
+      setMappings([]);
+
+      try {
+        const apiUrl =
+          process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const response = await fetch(`${apiUrl}/suggest-mappings`, {
+          method: "POST",
+          body: formData,
+        });
+
+        if (!response.ok) {
+          throw new Error("Unable to generate mappings");
+        }
+
+        const result = await response.json();
+        setMappings(result.mappings);
+
+      } catch (error) {
+        setMappingError(error.message);
+      } finally {
+        setMappingLoading(false);
+      }
+    }
     async function runAnalysis(type) {
       if (data === "None") {
         setAnalysis("noData");
@@ -86,6 +123,9 @@ export default function Home() {
             setFile(selectedFile);
             setData(selectedFile.name);
             setAnalysis(null);
+            setMappings([]);
+            setMappingError(null);
+            setMetrics(null);
           }
         }}
       />
@@ -123,6 +163,26 @@ export default function Home() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {data !== "None" && data !== "Example Dataset" && (
+        <div>
+          <h2>AI Data Standardization</h2>
+
+          <button
+            onClick={generateMappings}
+            disabled={mappingLoading}
+          >
+            {mappingLoading
+              ? "Analyzing columns..."
+              : "Generate AI Mappings"}
+          </button>
+
+          {mappingError && <p>{mappingError}</p>}
+
+          {mappings.length > 0 && (
+            <pre>{JSON.stringify(mappings, null, 2)}</pre>
+          )}
         </div>
       )}
       <h2>Choose an Analysis</h2>

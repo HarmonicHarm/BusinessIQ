@@ -1,0 +1,57 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: businessiq-ai-limit
+  namespace: businessiq
+spec:
+  rateLimit:
+    average: 5
+    period: 1m
+    burst: 2
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: businessiq-ai-size
+  namespace: businessiq
+spec:
+  buffering:
+    maxRequestBodyBytes: 2000000
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: businessiq-ai-cors
+  namespace: businessiq
+spec:
+  headers:
+    accessControlAllowMethods:
+      - POST
+      - OPTIONS
+    accessControlAllowOriginList:
+      - "https://businessanalytics.amplify.app"
+      - "http://localhost:3000"
+    accessControlAllowHeaders:
+      - Content-Type
+    accessControlMaxAge: 600
+    addVaryHeader: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: businessiq-ai
+  namespace: businessiq
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Path(`/suggest-mappings`) && (Method(`POST`) || Method(`OPTIONS`))
+      kind: Rule
+      middlewares:
+        - name: businessiq-ai-cors
+        - name: businessiq-ai-limit
+        - name: businessiq-ai-size
+      services:
+        - name: businessiq-api
+          port: 80
+  tls: {}
