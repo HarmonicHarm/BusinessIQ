@@ -20,7 +20,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_DB: businessiq
           POSTGRES_USER: postgres
@@ -58,7 +58,7 @@ jobs:
 
       - name: Run tests
         working-directory: backend
-        run: uv run --frozen --python 3.13 python -m pytest
+        run: uv run --frozen --python 3.13 python -m pytest tests/
 
   deploy:
     needs: test
@@ -93,21 +93,7 @@ jobs:
       - name: Push Docker image
         run: docker push "$IMAGE"
 
-      - name: Install kubectl
-        uses: Azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e # v5.2.0
-        with:
-          version: "v1.36.1"
-
-      - name: Connect to EKS
+      - name: Publish Lightsail release
         run: |
-          aws eks update-kubeconfig \
-            --name businessiq-dev \
-            --region us-east-2
-
-      - name: Deploy backend
-        run: |
-          kubectl set image deployment/businessiq-api fastapi="$IMAGE" -n default
-
-      - name: Verify deployment
-        run: |
-          kubectl rollout status deployment/businessiq-api -n default --timeout=180s
+          docker tag "$IMAGE" "$ECR_REGISTRY/businessiq-api:lightsail"
+          docker push "$ECR_REGISTRY/businessiq-api:lightsail"
