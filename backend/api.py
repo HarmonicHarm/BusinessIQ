@@ -25,6 +25,11 @@ from standardization import standardize_data
 from uploaded_analysis import analyze_uploaded_business
 from forecasting import forecast_sales
 
+from insights import (
+    generate_insights,
+    BusinessInsights
+)
+
 from examples import (
     get_electronics_data,
     get_electronics_preview,
@@ -32,13 +37,16 @@ from examples import (
 )
 
 
+# ==========================================
+# APPLICATION CONFIGURATION
+# ==========================================
+
 app = FastAPI(
     title="BusinessIQ API",
-    version="1.4.0"
+    version="1.5.0"
 )
 
 
-# CORS configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000"],
@@ -47,14 +55,17 @@ app.add_middleware(
 )
 
 
-# Maximum CSV file size
 MAX_FILE_SIZE = 2_000_000
 
 
-# Validate and read uploaded CSV
+# ==========================================
+# CSV VALIDATION
+# ==========================================
+
 def read_csv_file(file: UploadFile):
 
     if not (file.filename or "").lower().endswith(".csv"):
+
         raise HTTPException(
             status_code=400,
             detail="Please upload a CSV file"
@@ -63,12 +74,14 @@ def read_csv_file(file: UploadFile):
     content = file.file.read(MAX_FILE_SIZE + 1)
 
     if len(content) > MAX_FILE_SIZE:
+
         raise HTTPException(
             status_code=413,
             detail="File exceeds 2 MB"
         )
 
     if not content:
+
         raise HTTPException(
             status_code=400,
             detail="Empty CSV file"
@@ -77,7 +90,10 @@ def read_csv_file(file: UploadFile):
     return content
 
 
-# Validate mappings and standardize uploaded CSV
+# ==========================================
+# DATA STANDARDIZATION
+# ==========================================
+
 def process_uploaded_data(
     file: UploadFile,
     mappings: str
@@ -113,7 +129,10 @@ def process_uploaded_data(
         )
 
 
-# Retrieve Coffee & Tea transactions from PostgreSQL
+# ==========================================
+# COFFEE DATASET
+# ==========================================
+
 def get_coffee_forecast_data():
 
     query = """
@@ -122,11 +141,18 @@ def get_coffee_forecast_data():
             o.order_date,
             o.status,
             oi.product_id,
+            p.product_name,
             oi.quantity,
-            oi.unit_price
+            oi.unit_price,
+            p.unit_cost
         FROM orders AS o
+
         INNER JOIN order_items AS oi
             ON o.order_id = oi.order_id
+
+        INNER JOIN products AS p
+            ON oi.product_id = p.product_id
+
         ORDER BY o.order_date, o.order_id
     """
 
@@ -149,18 +175,86 @@ def get_coffee_forecast_data():
     )
 
 
-# Health check
+# ==========================================
+# SHARED DATASET SELECTION
+# ==========================================
+
+def resolve_dataset(
+    example: str,
+    file: UploadFile | None,
+    mappings: str | None
+):
+
+    # Prevent conflicting inputs
+    if example and (
+        file is not None or mappings is not None
+    ):
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Choose either an example "
+                "or an uploaded dataset"
+            )
+        )
+
+    # Electronics dataset
+    if example == "electronics":
+
+        return get_electronics_data()
+
+    # Coffee & Tea dataset
+    if example == "coffee":
+
+        return get_coffee_forecast_data()
+
+    # Unknown example
+    if example:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Unknown example dataset"
+        )
+
+    # Uploaded CSV
+    if file is not None:
+
+        if not mappings:
+
+            raise HTTPException(
+                status_code=400,
+                detail="Please confirm column mappings first"
+            )
+
+        return process_uploaded_data(
+            file,
+            mappings
+        )
+
+    raise HTTPException(
+        status_code=400,
+        detail="Please select a dataset"
+    )
+
+
+# ==========================================
+# HEALTH CHECK
+# ==========================================
+
 @app.get("/health")
 def health():
 
     return {
         "status": "ok",
         "service": "BusinessIQ API",
-        "version": "1.4.0"
+        "version": "1.5.0"
     }
 
 
-# Example dataset business metrics
+# ==========================================
+# EXAMPLE BUSINESS METRICS
+# ==========================================
+
 @app.get("/metrics")
 def metrics(example: str = "coffee"):
 
@@ -176,7 +270,10 @@ def metrics(example: str = "coffee"):
     )
 
 
-# Example dataset preview
+# ==========================================
+# EXAMPLE DATASET PREVIEW
+# ==========================================
+
 @app.get("/dataset")
 def dataset(example: str = "coffee"):
 
@@ -192,8 +289,14 @@ def dataset(example: str = "coffee"):
     )
 
 
-# AI-powered column mapping
-@app.post("/suggest-mappings", response_model=MappingResult)
+# ==========================================
+# AI COLUMN MAPPING
+# ==========================================
+
+@app.post(
+    "/suggest-mappings",
+    response_model=MappingResult
+)
 def map_columns(file: UploadFile):
 
     content = read_csv_file(file)
@@ -201,6 +304,7 @@ def map_columns(file: UploadFile):
     header = content.split(b"\n", 1)[0]
 
     if len(header) > 8192:
+
         raise HTTPException(
             status_code=400,
             detail="CSV header too large"
@@ -216,6 +320,7 @@ def map_columns(file: UploadFile):
         )
 
         if len(columns) > 100:
+
             raise HTTPException(
                 status_code=400,
                 detail="Maximum 100 columns"
@@ -231,14 +336,20 @@ def map_columns(file: UploadFile):
         )
 
 
-# Standardize uploaded dataset
+# ==========================================
+# STANDARDIZE UPLOADED DATA
+# ==========================================
+
 @app.post("/standardize")
 def standardize_dataset(
     file: UploadFile,
     mappings: str = Form(...)
 ):
 
-    df = process_uploaded_data(file, mappings)
+    df = process_uploaded_data(
+        file,
+        mappings
+    )
 
     return {
         "row_count": len(df),
@@ -253,20 +364,24 @@ def standardize_dataset(
     }
 
 
-# Business Overview for uploaded datasets
+# ==========================================
+# UPLOADED BUSINESS OVERVIEW
+# ==========================================
+
 @app.post("/analyze/overview")
 def uploaded_business_overview(
     file: UploadFile,
     mappings: str = Form(...)
 ):
 
-    df = process_uploaded_data(file, mappings)
+    df = process_uploaded_data(
+        file,
+        mappings
+    )
 
     try:
 
-        results = analyze_uploaded_business(df)
-
-        return results
+        return analyze_uploaded_business(df)
 
     except ValueError as error:
 
@@ -276,7 +391,10 @@ def uploaded_business_overview(
         )
 
 
-# Revenue forecasting
+# ==========================================
+# REVENUE FORECASTING
+# ==========================================
+
 @app.post("/analyze/forecast")
 def revenue_forecast(
 
@@ -320,19 +438,6 @@ def revenue_forecast(
 
 ):
 
-    # Prevent conflicting dataset inputs
-    if example and (
-        file is not None or mappings is not None
-    ):
-
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Choose either an example "
-                "or an uploaded dataset"
-            )
-        )
-
     # Validate scenario ordering
     if not (
         conservative_rate
@@ -348,51 +453,15 @@ def revenue_forecast(
             )
         )
 
-    # Electronics example
-    if example == "electronics":
+    df = resolve_dataset(
+        example,
+        file,
+        mappings
+    )
 
-        df = get_electronics_data()
-
-    # Coffee & Tea example
-    elif example == "coffee":
-
-        df = get_coffee_forecast_data()
-
-    # Unknown example
-    elif example:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Unknown example dataset"
-        )
-
-    # Uploaded dataset
-    elif file is not None:
-
-        if not mappings:
-
-            raise HTTPException(
-                status_code=400,
-                detail="Please confirm column mappings first"
-            )
-
-        df = process_uploaded_data(
-            file,
-            mappings
-        )
-
-    # No dataset provided
-    else:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Please select a dataset"
-        )
-
-    # Generate forecast or disclaimer preview
     try:
 
-        results = forecast_sales(
+        return forecast_sales(
             df=df,
             months=months,
             conservative_rate=conservative_rate,
@@ -402,11 +471,122 @@ def revenue_forecast(
             monthly_estimate=monthly_estimate
         )
 
+    except ValueError as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+
+# ==========================================
+# AI BUSINESS INSIGHTS
+# ==========================================
+
+@app.post(
+    "/analyze/insights",
+    response_model=BusinessInsights
+)
+def business_insights(
+
+    example: str = Form(""),
+
+    file: UploadFile | None = File(None),
+
+    mappings: str | None = Form(None),
+
+    question: str = Form(
+        "",
+        max_length=500
+    ),
+
+    ai_consent: bool = Form(False)
+
+):
+
+    # Require acknowledgement for uploaded data
+    if file is not None and not ai_consent:
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Please confirm that your uploaded data "
+                "contains no confidential or personal "
+                "information and that you agree to send "
+                "aggregated statistics to Gemini."
+            )
+        )
+
+    # Retrieve selected dataset
+    df = resolve_dataset(
+        example,
+        file,
+        mappings
+    )
+
+    try:
+
+        # Generate structured AI report
+        results = generate_insights(
+            df=df,
+            question=question.strip()
+        )
+
         return results
+
+    except ValidationError:
+
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                "The AI returned an invalid report. "
+                "Please try again."
+            )
+        )
 
     except ValueError as error:
 
         raise HTTPException(
             status_code=400,
             detail=str(error)
+        )
+
+    except RuntimeError:
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "AI insights are temporarily unavailable. "
+                "Please try again later."
+            )
+        )
+
+    except Exception as error:
+
+        # Handle Gemini rate limits
+        error_message = str(error).lower()
+
+        if (
+            "429" in error_message
+            or "resource_exhausted" in error_message
+            or "quota exceeded" in error_message
+        ):
+
+            raise HTTPException(
+                status_code=429,
+                detail=(
+                    "AI usage limit reached. "
+                    "Please try again later. "
+                    "Business Overview and Sales Forecast "
+                    "remain available."
+                )
+            )
+
+        # Avoid exposing provider credentials or errors
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Unable to generate AI insights. "
+                "Please try again later."
+            )
         )

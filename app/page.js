@@ -1,7 +1,9 @@
+
 "use client";
 
 import { useState } from "react";
 import Forecast from "./Forecast";
+import Insights from "./Insights";
 
 
 const standardColumns = [
@@ -34,6 +36,14 @@ const forecastRequiredColumns = [
 ];
 
 
+const insightsRequiredColumns = [
+  "order_id",
+  "quantity",
+  "unit_price",
+  "status"
+];
+
+
 const exampleDatasets = {
 
   coffee: {
@@ -52,6 +62,7 @@ const exampleDatasets = {
 };
 
 
+// Format monetary values
 function formatCurrency(value) {
 
   if (value == null) return "Unavailable";
@@ -63,6 +74,7 @@ function formatCurrency(value) {
 }
 
 
+// Format percentage values
 function formatPercentage(value) {
 
   if (value == null) return "Unavailable";
@@ -78,7 +90,11 @@ function PreviewTable({ columns, rows }) {
 
     <div style={{ overflowX: "auto" }}>
 
-      <table border="1" cellPadding="6">
+      <table
+        border="1"
+        cellPadding="6"
+        style={{ borderCollapse: "collapse" }}
+      >
 
         <thead>
 
@@ -133,10 +149,15 @@ function PreviewTable({ columns, rows }) {
 }
 
 
+// Main application
 export default function Home() {
 
-  // Dataset state
+  // ==========================================
+  // DATASET STATE
+  // ==========================================
+
   const [file, setFile] = useState(null);
+
   const [dataset, setDataset] = useState(null);
 
   const [selectedTable, setSelectedTable] =
@@ -152,8 +173,12 @@ export default function Home() {
     useState(null);
 
 
-  // Analysis state
+  // ==========================================
+  // ANALYSIS STATE
+  // ==========================================
+
   const [analysis, setAnalysis] = useState(null);
+
   const [metrics, setMetrics] = useState(null);
 
   const [analysisLoading, setAnalysisLoading] =
@@ -163,7 +188,18 @@ export default function Home() {
     useState(null);
 
 
-  // Mapping state
+  // Preserve generated reports between analyses
+  const [forecastOpened, setForecastOpened] =
+    useState(false);
+
+  const [insightsOpened, setInsightsOpened] =
+    useState(false);
+
+
+  // ==========================================
+  // AI MAPPING STATE
+  // ==========================================
+
   const [mappings, setMappings] = useState([]);
 
   const [mappingLoading, setMappingLoading] =
@@ -176,7 +212,10 @@ export default function Home() {
     useState(false);
 
 
-  // Standardization state
+  // ==========================================
+  // STANDARDIZATION STATE
+  // ==========================================
+
   const [standardizedData, setStandardizedData] =
     useState(null);
 
@@ -186,6 +225,10 @@ export default function Home() {
   const [standardizationError, setStandardizationError] =
     useState(null);
 
+
+  // ==========================================
+  // CONFIGURATION
+  // ==========================================
 
   const apiUrl =
     process.env.NEXT_PUBLIC_API_URL ||
@@ -204,16 +247,21 @@ export default function Home() {
     standardizing;
 
 
-  // Reset analysis
+  // ==========================================
+  // RESET FUNCTIONS
+  // ==========================================
+
   function resetAnalysis() {
 
     setAnalysis(null);
     setMetrics(null);
     setAnalysisError(null);
+
+    setForecastOpened(false);
+    setInsightsOpened(false);
   }
 
 
-  // Reset mapping confirmation
   function resetConfirmation() {
 
     setMappingsConfirmed(false);
@@ -222,7 +270,6 @@ export default function Home() {
   }
 
 
-  // Reset dataset-related state
   function resetDataset() {
 
     setDataset(null);
@@ -235,7 +282,10 @@ export default function Home() {
   }
 
 
-  // Load selected example
+  // ==========================================
+  // EXAMPLE DATASET SELECTION
+  // ==========================================
+
   async function exdata(example) {
 
     if (busy || !exampleDatasets[example]) return;
@@ -256,15 +306,21 @@ export default function Home() {
       );
 
       if (!response.ok) {
+
         throw new Error(
           "Failed to retrieve example dataset."
         );
+
       }
 
       const result = await response.json();
 
       if (!result[selected.defaultTable]) {
-        throw new Error("Unexpected dataset format.");
+
+        throw new Error(
+          "Unexpected dataset format."
+        );
+
       }
 
       setDataset(result);
@@ -282,7 +338,10 @@ export default function Home() {
   }
 
 
-  // Upload CSV
+  // ==========================================
+  // CSV UPLOAD
+  // ==========================================
+
   function handleFileUpload(event) {
 
     const selectedFile = event.target.files[0];
@@ -292,14 +351,42 @@ export default function Home() {
       resetDataset();
 
       setSelectedExample("");
-      setFile(selectedFile);
+      setFile(null);
+
+      if (!selectedFile.name.toLowerCase().endsWith(".csv")) {
+
+        setDatasetError(
+          "Please select a CSV file."
+        );
+
+      } else if (selectedFile.size > 2000000) {
+
+        setDatasetError(
+          "The selected file exceeds the 2 MB limit."
+        );
+
+      } else if (selectedFile.size === 0) {
+
+        setDatasetError(
+          "The selected file is empty."
+        );
+
+      } else {
+
+        setFile(selectedFile);
+
+      }
+
     }
 
     event.target.value = "";
   }
 
 
-  // Mapping validation
+  // ==========================================
+  // MAPPING VALIDATION
+  // ==========================================
+
   const mappedColumns = mappings
     .map((mapping) => mapping.standard_column)
     .filter((column) => column !== "unmapped");
@@ -332,6 +419,12 @@ export default function Home() {
     );
 
 
+  const missingInsightsColumns =
+    insightsRequiredColumns.filter(
+      (column) => !mappedColumns.includes(column)
+    );
+
+
   // Update individual mappings
   function updateMapping(index, newColumn) {
 
@@ -353,7 +446,10 @@ export default function Home() {
   }
 
 
-  // Create upload request
+  // ==========================================
+  // CREATE UPLOAD REQUEST
+  // ==========================================
+
   function createFormData(includeMappings = true) {
 
     const formData = new FormData();
@@ -373,7 +469,10 @@ export default function Home() {
   }
 
 
-  // Generate Gemini mappings
+  // ==========================================
+  // GENERATE AI COLUMN MAPPINGS
+  // ==========================================
+
   async function generateMappings() {
 
     if (!file || busy) return;
@@ -398,6 +497,14 @@ export default function Home() {
       const result = await response
         .json()
         .catch(() => null);
+
+      if (response.status === 429) {
+
+        throw new Error(
+          "AI usage limit reached. Please try again later."
+        );
+
+      }
 
       if (
         !response.ok ||
@@ -426,7 +533,10 @@ export default function Home() {
   }
 
 
-  // Standardize uploaded dataset
+  // ==========================================
+  // CONFIRM AND STANDARDIZE DATA
+  // ==========================================
+
   async function confirmMappings() {
 
     if (!file || !mappingsValid || busy) return;
@@ -479,13 +589,17 @@ export default function Home() {
   }
 
 
-  // Run selected analysis
+  // ==========================================
+  // RUN BUSINESS ANALYSIS
+  // ==========================================
+
   async function runAnalysis(type) {
 
     if (busy) return;
 
-    resetAnalysis();
+    setAnalysisError(null);
 
+    // Check dataset selection
     if (!selectedExample && !file) {
 
       setAnalysis("noData");
@@ -493,12 +607,14 @@ export default function Home() {
 
     }
 
+    // Uploaded data requires confirmed mappings
     if (file && !mappingsConfirmed) {
 
       setAnalysis("mappingRequired");
       return;
 
     }
+
 
     // Sales Forecast
     if (type === "forecast") {
@@ -510,19 +626,31 @@ export default function Home() {
 
       }
 
-      // All datasets may attempt forecasting.
-      // The backend determines historical coverage.
+      setForecastOpened(true);
+
       setAnalysis("forecast");
+
       return;
     }
+
 
     // AI Insights
     if (type === "ai") {
 
-      setAnalysis("ai");
-      return;
+      if (file && missingInsightsColumns.length > 0) {
 
+        setAnalysis("missingInsightsColumns");
+        return;
+
+      }
+
+      setInsightsOpened(true);
+
+      setAnalysis("ai");
+
+      return;
     }
+
 
     // Business Overview
     if (file && missingOverviewColumns.length > 0) {
@@ -533,6 +661,10 @@ export default function Home() {
     }
 
     setAnalysis("overview");
+
+    // Reuse existing overview results
+    if (metrics) return;
+
     setAnalysisLoading(true);
 
     try {
@@ -596,6 +728,10 @@ export default function Home() {
     }
   }
 
+
+  // ==========================================
+  // USER INTERFACE
+  // ==========================================
 
   return (
 
@@ -666,6 +802,12 @@ export default function Home() {
         </p>
       )}
 
+      {file && (
+        <p>
+          File size: {(file.size / 1024).toFixed(2)} KB
+        </p>
+      )}
+
       {datasetLoading && (
         <p>Loading dataset...</p>
       )}
@@ -677,7 +819,7 @@ export default function Home() {
       )}
 
 
-      {/* Example preview */}
+      {/* Example dataset preview */}
 
       {selectedExample && dataset?.[selectedTable] && (
 
@@ -712,13 +854,23 @@ export default function Home() {
       )}
 
 
-      {/* AI data standardization */}
+      {/* AI Data Standardization */}
 
       {file && (
 
         <section>
 
           <h2>AI Data Standardization</h2>
+
+          <p>
+            Gemini can identify and standardize your
+            CSV column names.
+          </p>
+
+          <p>
+            Column names are sent to Google Gemini.
+            Please use non-sensitive data.
+          </p>
 
           <button
             disabled={busy}
@@ -867,7 +1019,7 @@ export default function Home() {
       )}
 
 
-      {/* Standardized preview */}
+      {/* Standardized dataset preview */}
 
       {mappingsConfirmed && standardizedData && (
 
@@ -887,12 +1039,15 @@ export default function Home() {
             rows={standardizedData.preview}
           />
 
+
+          {/* Analysis compatibility */}
+
           <h3>Analysis Compatibility</h3>
 
           {missingOverviewColumns.length === 0 ? (
 
             <p style={{ color: "green" }}>
-              Business Overview is available.
+              ✓ Business Overview is available.
             </p>
 
           ) : (
@@ -907,9 +1062,7 @@ export default function Home() {
           {missingForecastColumns.length === 0 ? (
 
             <p style={{ color: "green" }}>
-              Sales Forecast columns are available.
-              Historical coverage will be assessed
-              when generating your forecast.
+              ✓ Sales Forecast columns are available.
             </p>
 
           ) : (
@@ -917,6 +1070,21 @@ export default function Home() {
             <p style={{ color: "red" }}>
               Sales Forecast requires:{" "}
               {missingForecastColumns.join(", ")}
+            </p>
+
+          )}
+
+          {missingInsightsColumns.length === 0 ? (
+
+            <p style={{ color: "green" }}>
+              ✓ AI Business Insights is available.
+            </p>
+
+          ) : (
+
+            <p style={{ color: "red" }}>
+              AI Insights requires:{" "}
+              {missingInsightsColumns.join(", ")}
             </p>
 
           )}
@@ -930,6 +1098,25 @@ export default function Home() {
 
           )}
 
+          {!mappedColumns.includes("product_name") &&
+            !mappedColumns.includes("product_id") && (
+
+              <p style={{ color: "darkorange" }}>
+                Product information is missing.
+                AI product-level analysis will be unavailable.
+              </p>
+
+            )}
+
+          {!mappedColumns.includes("order_date") && (
+
+            <p style={{ color: "darkorange" }}>
+              Order dates are missing.
+              Historical trend analysis will be unavailable.
+            </p>
+
+          )}
+
         </section>
 
       )}
@@ -939,30 +1126,39 @@ export default function Home() {
 
       <h2>Choose an Analysis</h2>
 
-      <button
-        disabled={busy}
-        onClick={() => runAnalysis("overview")}
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "10px"
+        }}
       >
-        Business Overview
-      </button>
 
-      {" "}
+        <button
+          disabled={busy}
+          aria-pressed={analysis === "overview"}
+          onClick={() => runAnalysis("overview")}
+        >
+          Business Overview
+        </button>
 
-      <button
-        disabled={busy}
-        onClick={() => runAnalysis("forecast")}
-      >
-        Sales Forecast
-      </button>
+        <button
+          disabled={busy}
+          aria-pressed={analysis === "forecast"}
+          onClick={() => runAnalysis("forecast")}
+        >
+          Sales Forecast
+        </button>
 
-      {" "}
+        <button
+          disabled={busy}
+          aria-pressed={analysis === "ai"}
+          onClick={() => runAnalysis("ai")}
+        >
+          AI Insights
+        </button>
 
-      <button
-        disabled={busy}
-        onClick={() => runAnalysis("ai")}
-      >
-        AI Insights
-      </button>
+      </div>
 
 
       {/* Analysis results */}
@@ -999,6 +1195,15 @@ export default function Home() {
         <p style={{ color: "red" }}>
           Sales Forecast requires:{" "}
           {missingForecastColumns.join(", ")}
+        </p>
+
+      )}
+
+      {analysis === "missingInsightsColumns" && (
+
+        <p style={{ color: "red" }}>
+          AI Insights requires:{" "}
+          {missingInsightsColumns.join(", ")}
         </p>
 
       )}
@@ -1071,22 +1276,35 @@ export default function Home() {
 
       {/* Sales Forecast */}
 
-      {analysis === "forecast" && (
+      {forecastOpened && (
 
-        <Forecast
-          key={selectedExample || file?.name}
-          selectedExample={selectedExample}
-          file={file}
-          mappings={mappings}
-        />
+        <div hidden={analysis !== "forecast"}>
+
+          <Forecast
+            selectedExample={selectedExample}
+            file={file}
+            mappings={mappings}
+          />
+
+        </div>
 
       )}
 
 
-      {/* AI Insights */}
+      {/* AI Business Insights */}
 
-      {analysis === "ai" && (
-        <p>AI insights will be implemented later.</p>
+      {insightsOpened && (
+
+        <div hidden={analysis !== "ai"}>
+
+          <Insights
+            selectedExample={selectedExample}
+            file={file}
+            mappings={mappings}
+          />
+
+        </div>
+
       )}
 
 

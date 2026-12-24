@@ -21,7 +21,7 @@ spec:
     - websecure
 
   routes:
-    - match: (Path(`/standardize`) || Path(`/analyze/overview`) || Path(`/analyze/forecast`)) && (Method(`POST`) || Method(`OPTIONS`))
+    - match: (Path(`/standardize`) || Path(`/analyze/overview`) || Path(`/analyze/forecast`) || Path(`/analyze/insights`)) && (Method(`POST`) || Method(`OPTIONS`))
       kind: Rule
 
       middlewares:
