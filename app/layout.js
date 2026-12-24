@@ -1,9 +1,18 @@
-import './globals.css'
+import "./globals.css";
 
-export default function RootLayout({ children }){
+export const metadata = {
+  title: "BusinessIQ | AI-Powered Business Analytics",
+
+  description:
+    "Transform sales data into interactive dashboards, revenue forecasts, AI-generated business insights and downloadable PDF reports.",
+
+  applicationName: "BusinessIQ",
+};
+
+export default function RootLayout({ children }) {
   return (
-        <html lang="en">
-            <body>{children}</body>
-        </html>
-  )
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
 }

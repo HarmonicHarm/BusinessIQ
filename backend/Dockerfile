@@ -1,5 +1,9 @@
 FROM python:3.13-slim
 
+LABEL org.opencontainers.image.title="BusinessIQ API"
+LABEL org.opencontainers.image.description="AI-powered business analytics and forecasting API"
+LABEL org.opencontainers.image.source="https://github.com/HarmonicHarm/BusinessIQ"
+
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
