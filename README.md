@@ -6,7 +6,7 @@ BusinessIQ is a cloud-deployed, full-stack analytics application that transforms
 
 Users can explore example businesses or upload their own CSV datasets without requiring SQL, programming or business intelligence software.
 
-**[Live Application](https://businessanalytics.amplify.app)** · **[CI/CD Workflows](https://github.com/HarmonicHarm/test_website/actions)**
+**[Live Application](https://businessanalytics.amplify.app)** · **[CI/CD Workflows](https://github.com/HarmonicHarm/BusinessIQ/actions)**
 
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
