@@ -1,8 +1,10 @@
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
+
 metadata:
   name: businessiq-analysis-limit
   namespace: businessiq
+
 spec:
   rateLimit:
     average: 30
@@ -12,24 +14,74 @@ spec:
 ---
 
 apiVersion: traefik.io/v1alpha1
+kind: Middleware
+
+metadata:
+  name: businessiq-insights-limit
+  namespace: businessiq
+
+spec:
+  rateLimit:
+    average: 3
+    period: 1m
+    burst: 2
+
+---
+
+apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
+
 metadata:
   name: businessiq-analysis
   namespace: businessiq
+
 spec:
+
   entryPoints:
     - websecure
 
   routes:
-    - match: (Path(`/standardize`) || Path(`/analyze/overview`) || Path(`/analyze/forecast`) || Path(`/analyze/insights`)) && (Method(`POST`) || Method(`OPTIONS`))
+
+    # ==========================================
+    # STANDARD BUSINESS ANALYTICS
+    # ==========================================
+
+    - match: (Path(`/standardize`) || Path(`/analyze/overview`) || Path(`/analyze/forecast`)) && (Method(`POST`) || Method(`OPTIONS`))
+
       kind: Rule
 
       middlewares:
+
         - name: businessiq-ai-cors
+
         - name: businessiq-analysis-limit
+
         - name: businessiq-ai-size
 
       services:
+
+        - name: businessiq-api
+          port: 80
+
+
+    # ==========================================
+    # AI BUSINESS INSIGHTS
+    # ==========================================
+
+    - match: Path(`/analyze/insights`) && (Method(`POST`) || Method(`OPTIONS`))
+
+      kind: Rule
+
+      middlewares:
+
+        - name: businessiq-ai-cors
+
+        - name: businessiq-insights-limit
+
+        - name: businessiq-ai-size
+
+      services:
+
         - name: businessiq-api
           port: 80
 

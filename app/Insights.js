@@ -3,31 +3,54 @@
 import { useState } from "react";
 
 
+// ==========================================
+// PRIORITY COLOURS
+// ==========================================
+
 const priorityColors = {
+
   High: {
     background: "#fee2e2",
     color: "#991b1b"
   },
+
   Medium: {
     background: "#fef3c7",
     color: "#92400e"
   },
+
   Low: {
     background: "#dcfce7",
     color: "#166534"
   }
+
 };
 
 
+// ==========================================
+// SUGGESTED BUSINESS QUESTIONS
+// ==========================================
+
 const suggestedQuestions = [
+
   "Which products should I prioritize to increase gross profit?",
+
   "What are the biggest risks facing my business?",
+
   "How can I improve my profit margins?",
+
   "Which products are underperforming?",
+
   "What opportunities for revenue growth exist?",
+
   "What should my business focus on over the next 90 days?"
+
 ];
 
+
+// ==========================================
+// SHARED STYLING
+// ==========================================
 
 const sectionStyle = {
   border: "1px solid #94a3b8",
@@ -36,13 +59,11 @@ const sectionStyle = {
   marginBottom: "16px"
 };
 
-
 const summaryStyle = {
   cursor: "pointer",
   fontSize: "19px",
   fontWeight: "bold"
 };
-
 
 const cardStyle = {
   padding: "18px",
@@ -50,7 +71,6 @@ const cardStyle = {
   border: "1px solid #cbd5e1",
   borderRadius: "8px"
 };
-
 
 const evidenceStyle = {
   padding: "12px",
@@ -61,7 +81,10 @@ const evidenceStyle = {
 };
 
 
-// Priority and severity indicator
+// ==========================================
+// PRIORITY AND SEVERITY BADGES
+// ==========================================
+
 function Badge({ value }) {
 
   const colors = priorityColors[value] || {
@@ -86,10 +109,14 @@ function Badge({ value }) {
     </span>
 
   );
+
 }
 
 
-// Supporting evidence box
+// ==========================================
+// SUPPORTING EVIDENCE
+// ==========================================
+
 function Evidence({ text }) {
 
   if (!text) return null;
@@ -107,50 +134,93 @@ function Evidence({ text }) {
     </div>
 
   );
+
 }
 
 
-// Main AI Insights component
+// ==========================================
+// MAIN AI INSIGHTS COMPONENT
+// ==========================================
+
 export default function Insights({
+
   selectedExample,
   file,
   mappings
+
 }) {
 
-  const [question, setQuestion] = useState("");
 
-  const [submittedQuestion, setSubmittedQuestion] =
+  // ==========================================
+  // REACT STATE
+  // ==========================================
+
+  const [question, setQuestion] =
     useState("");
 
-  const [report, setReport] = useState(null);
+  const [
+    submittedQuestion,
+    setSubmittedQuestion
+  ] = useState("");
 
-  const [loading, setLoading] = useState(false);
+  const [report, setReport] =
+    useState(null);
 
-  const [error, setError] = useState(null);
+  const [loading, setLoading] =
+    useState(false);
 
-  const [consent, setConsent] = useState(false);
+  const [error, setError] =
+    useState(null);
 
+  const [consent, setConsent] =
+    useState(false);
+
+
+  // PDF generation state
+
+  const [exporting, setExporting] =
+    useState(false);
+
+  const [pdfError, setPdfError] =
+    useState("");
+
+
+  // ==========================================
+  // API CONFIGURATION
+  // ==========================================
 
   const apiUrl =
     process.env.NEXT_PUBLIC_API_URL ||
     "http://localhost:8000";
 
 
-  // Generate the AI business report
+  // ==========================================
+  // GENERATE AI INSIGHTS
+  // ==========================================
+
   async function generateInsights(event) {
 
     event.preventDefault();
 
-    if (loading) return;
+    if (loading || exporting) return;
 
     setError(null);
+
+    setPdfError("");
+
+
+    // Validate dataset
 
     if (!selectedExample && !file) {
 
       setError("Please select a dataset.");
 
       return;
+
     }
+
+
+    // Require consent for uploaded data
 
     if (file && !consent) {
 
@@ -159,9 +229,14 @@ export default function Insights({
       );
 
       return;
+
     }
 
-    const currentQuestion = question.trim();
+
+    // Validate question
+
+    const currentQuestion =
+      question.trim();
 
     if (currentQuestion.length > 500) {
 
@@ -170,16 +245,22 @@ export default function Insights({
       );
 
       return;
+
     }
 
+
     setLoading(true);
+
     setReport(null);
+
 
     try {
 
       const formData = new FormData();
 
+
       // Example dataset
+
       if (selectedExample) {
 
         formData.append(
@@ -189,21 +270,31 @@ export default function Insights({
 
       }
 
+
       // Uploaded CSV
+
       else {
 
-        formData.append("file", file);
+        formData.append(
+          "file",
+          file
+        );
 
         formData.append(
           "mappings",
           JSON.stringify({ mappings })
         );
 
-        formData.append("ai_consent", "true");
+        formData.append(
+          "ai_consent",
+          "true"
+        );
 
       }
 
+
       // Optional business question
+
       if (currentQuestion) {
 
         formData.append(
@@ -213,19 +304,28 @@ export default function Insights({
 
       }
 
+
+      // Send request to FastAPI
+
       const response = await fetch(
+
         `${apiUrl}/analyze/insights`,
+
         {
           method: "POST",
           body: formData
         }
+
       );
+
 
       const result = await response
         .json()
         .catch(() => null);
 
+
       // Handle rate limiting
+
       if (response.status === 429) {
 
         throw new Error(
@@ -235,24 +335,38 @@ export default function Insights({
 
       }
 
+
       // Handle API errors
+
       if (!response.ok) {
 
         throw new Error(
+
           typeof result?.detail === "string"
+
             ? result.detail
+
             : "Unable to generate AI insights."
+
         );
 
       }
 
+
       // Validate report structure
+
       if (
+
         !result?.executive_summary ||
+
         !Array.isArray(result.key_findings) ||
+
         !Array.isArray(result.risks) ||
+
         !Array.isArray(result.recommendations) ||
+
         !Array.isArray(result.limitations)
+
       ) {
 
         throw new Error(
@@ -261,9 +375,15 @@ export default function Insights({
 
       }
 
-      setSubmittedQuestion(currentQuestion);
+
+      // Store the generated report
+
+      setSubmittedQuestion(
+        currentQuestion
+      );
 
       setReport(result);
+
 
     } catch (error) {
 
@@ -274,46 +394,153 @@ export default function Insights({
       setLoading(false);
 
     }
+
   }
 
 
-  // Reset report and user input
+  // ==========================================
+  // RESET REPORT
+  // ==========================================
+
   function clearReport() {
 
     setQuestion("");
+
     setSubmittedQuestion("");
+
     setReport(null);
+
     setError(null);
+
+    setPdfError("");
+
     setConsent(false);
+
   }
 
 
-  // Sort recommendations by priority
+  // ==========================================
+  // SORT RECOMMENDATIONS AND RISKS
+  // ==========================================
+
   const priorityOrder = {
+
     High: 1,
     Medium: 2,
     Low: 3
+
   };
 
 
   const sortedRecommendations = report
+
     ? [...report.recommendations].sort(
+
         (a, b) =>
+
           priorityOrder[a.priority] -
           priorityOrder[b.priority]
+
       )
+
     : [];
 
 
-  // Sort risks by severity
   const sortedRisks = report
+
     ? [...report.risks].sort(
+
         (a, b) =>
+
           priorityOrder[a.severity] -
           priorityOrder[b.severity]
+
       )
+
     : [];
 
+
+  // ==========================================
+  // DOWNLOAD PDF REPORT
+  // ==========================================
+
+  async function downloadReport() {
+
+    if (!report || exporting) return;
+
+    setExporting(true);
+
+    setPdfError("");
+
+
+    try {
+
+      // Load the PDF library only when needed
+
+      const { downloadInsightsPdf } =
+        await import("./insightsPdf");
+
+
+      // Determine dataset name
+
+      const datasetName =
+
+        selectedExample === "coffee"
+
+          ? "Coffee & Tea"
+
+          : selectedExample === "electronics"
+
+            ? "Electronics Store"
+
+            : "Uploaded Dataset";
+
+
+      // Generate PDF using existing results
+
+      await downloadInsightsPdf(
+
+        {
+
+          ...report,
+
+          risks: sortedRisks,
+
+          recommendations:
+            sortedRecommendations
+
+        },
+
+        submittedQuestion,
+
+        datasetName
+
+      );
+
+
+    } catch (error) {
+
+      console.error(
+        "PDF export failed",
+        error?.name
+      );
+
+      setPdfError(
+        "Unable to generate the PDF. Please try again."
+      );
+
+    } finally {
+
+      setExporting(false);
+
+    }
+
+  }
+
+
+  // ==========================================
+  // USER INTERFACE
+  // ==========================================
 
   return (
 
@@ -333,7 +560,7 @@ export default function Insights({
       </p>
 
 
-      {/* Question input */}
+      {/* Business question */}
 
       <form onSubmit={generateInsights}>
 
@@ -348,18 +575,26 @@ export default function Insights({
         <br />
 
         <textarea
+
           id="businessQuestion"
+
           rows={4}
+
           maxLength={500}
+
           disabled={loading}
+
           value={question}
+
           placeholder={
             "Example: Which products should I focus on " +
             "to increase profitability?"
           }
+
           onChange={(event) =>
             setQuestion(event.target.value)
           }
+
           style={{
             width: "100%",
             maxWidth: "850px",
@@ -370,6 +605,7 @@ export default function Insights({
             boxSizing: "border-box",
             resize: "vertical"
           }}
+
         />
 
         <p style={{ fontSize: "14px" }}>
@@ -402,15 +638,23 @@ export default function Insights({
             {suggestedQuestions.map((suggestion) => (
 
               <button
+
                 key={suggestion}
+
                 type="button"
+
                 disabled={loading}
-                onClick={() => setQuestion(suggestion)}
+
+                onClick={() =>
+                  setQuestion(suggestion)
+                }
+
                 style={{
                   padding: "8px 12px",
                   borderRadius: "8px",
                   cursor: "pointer"
                 }}
+
               >
                 {suggestion}
               </button>
@@ -454,12 +698,17 @@ export default function Insights({
             <label>
 
               <input
+
                 type="checkbox"
+
                 checked={consent}
+
                 disabled={loading}
+
                 onChange={(event) =>
                   setConsent(event.target.checked)
                 }
+
               />
 
               {" "}
@@ -475,37 +724,57 @@ export default function Insights({
         </div>
 
 
-        {/* Report generation controls */}
+        {/* Generate report */}
 
         <button
+
           type="submit"
-          disabled={loading || Boolean(file && !consent)}
+
+          disabled={
+            loading ||
+            exporting ||
+            Boolean(file && !consent)
+          }
+
           style={{
             padding: "12px 22px",
             fontWeight: "bold",
             borderRadius: "8px",
             cursor: loading ? "wait" : "pointer"
           }}
+
         >
 
           {loading
+
             ? "Generating AI Insights..."
+
             : report
+
               ? "Regenerate AI Insights"
+
               : "Generate AI Insights"}
 
         </button>
 
         {" "}
 
+
+        {/* Clear report */}
+
         <button
+
           type="button"
-          disabled={loading}
+
+          disabled={loading || exporting}
+
           onClick={clearReport}
+
           style={{
             padding: "12px 20px",
             borderRadius: "8px"
           }}
+
         >
           Clear
         </button>
@@ -518,13 +787,16 @@ export default function Insights({
       {loading && (
 
         <div
+
           role="status"
+
           style={{
             marginTop: "25px",
             padding: "20px",
             border: "1px solid #94a3b8",
             borderRadius: "10px"
           }}
+
         >
 
           <h3>Analyzing your business...</h3>
@@ -535,7 +807,9 @@ export default function Insights({
             recommendations.
           </p>
 
-          <p>This may take a few moments.</p>
+          <p>
+            This may take a few moments.
+          </p>
 
         </div>
 
@@ -547,7 +821,9 @@ export default function Insights({
       {error && (
 
         <div
+
           role="alert"
+
           style={{
             marginTop: "20px",
             backgroundColor: "#fef2f2",
@@ -555,6 +831,7 @@ export default function Insights({
             borderRadius: "8px",
             padding: "16px"
           }}
+
         >
 
           <strong>Unable to generate report</strong>
@@ -575,6 +852,54 @@ export default function Insights({
           <hr />
 
           <h2>AI Business Report</h2>
+
+
+          {/* PDF download button */}
+
+          <button
+
+            type="button"
+
+            onClick={downloadReport}
+
+            disabled={exporting}
+
+            style={{
+              background: "#164e63",
+              color: "white",
+              border: 0,
+              padding: "12px 20px",
+              fontWeight: "bold",
+              borderRadius: "8px",
+              cursor: exporting
+                ? "wait"
+                : "pointer"
+            }}
+
+          >
+
+            {exporting
+
+              ? "Preparing PDF..."
+
+              : "Download PDF Report"}
+
+          </button>
+
+
+          {/* PDF errors */}
+
+          {pdfError && (
+
+            <p
+              role="alert"
+              style={{ color: "#dc2626" }}
+            >
+              {pdfError}
+            </p>
+
+          )}
+
 
           <p>
             Generated using Google Gemini and BusinessIQ
@@ -604,6 +929,7 @@ export default function Insights({
 
             </div>
 
+
             <div style={cardStyle}>
 
               <h2 style={{ color: "#dc2626" }}>
@@ -613,6 +939,7 @@ export default function Insights({
               <p>Identified Risks</p>
 
             </div>
+
 
             <div style={cardStyle}>
 
@@ -624,14 +951,17 @@ export default function Insights({
 
             </div>
 
+
             <div style={cardStyle}>
 
               <h2 style={{ color: "#9333ea" }}>
+
                 {
                   report.recommendations.filter(
                     (item) => item.priority === "High"
                   ).length
                 }
+
               </h2>
 
               <p>High Priority Actions</p>
@@ -676,11 +1006,14 @@ export default function Insights({
             {report.key_findings.map((finding, index) => (
 
               <article
+
                 key={index}
+
                 style={{
                   ...cardStyle,
                   borderLeft: "5px solid #2563eb"
                 }}
+
               >
 
                 <h3>{finding.title}</h3>
@@ -716,11 +1049,14 @@ export default function Insights({
             {sortedRisks.map((risk, index) => (
 
               <article
+
                 key={index}
+
                 style={{
                   ...cardStyle,
                   borderLeft: "5px solid #dc2626"
                 }}
+
               >
 
                 <h3>{risk.title}</h3>
@@ -750,6 +1086,7 @@ export default function Insights({
               {report.recommendations.length})
             </summary>
 
+
             {sortedRecommendations.length === 0 && (
 
               <p>
@@ -759,15 +1096,20 @@ export default function Insights({
 
             )}
 
+
             {sortedRecommendations.map(
+
               (recommendation, index) => (
 
                 <article
+
                   key={index}
+
                   style={{
                     ...cardStyle,
                     borderLeft: "5px solid #16a34a"
                   }}
+
                 >
 
                   <h3>
@@ -789,6 +1131,7 @@ export default function Insights({
 
                   <Evidence text={recommendation.evidence} />
 
+
                   <div
                     style={{
                       padding: "12px",
@@ -799,7 +1142,9 @@ export default function Insights({
                     }}
                   >
 
-                    <strong>How to measure success</strong>
+                    <strong>
+                      How to measure success
+                    </strong>
 
                     <p style={{ marginBottom: 0 }}>
                       {recommendation.kpi}
@@ -810,6 +1155,7 @@ export default function Insights({
                 </article>
 
               )
+
             )}
 
           </details>
@@ -821,11 +1167,14 @@ export default function Insights({
             report.question_response && (
 
               <details
+
                 open
+
                 style={{
                   ...sectionStyle,
                   border: "2px solid #9333ea"
                 }}
+
               >
 
                 <summary style={summaryStyle}>
@@ -842,7 +1191,9 @@ export default function Insights({
                   }}
                 >
 
-                  <strong>{submittedQuestion}</strong>
+                  <strong>
+                    {submittedQuestion}
+                  </strong>
 
                 </div>
 
@@ -886,6 +1237,7 @@ export default function Insights({
               <ul>
 
                 {report.limitations.map(
+
                   (limitation, index) => (
 
                     <li key={index}>
@@ -893,6 +1245,7 @@ export default function Insights({
                     </li>
 
                   )
+
                 )}
 
               </ul>
@@ -910,9 +1263,11 @@ export default function Insights({
               fontSize: "14px"
             }}
           >
+
             AI-generated insights may contain errors.
             Verify important findings against your original
             business records before making decisions.
+
           </p>
 
         </div>
@@ -922,4 +1277,5 @@ export default function Insights({
     </section>
 
   );
+
 }
