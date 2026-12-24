@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -750,6 +749,7 @@ export default function Home() {
 
       <select
         value={selectedExample}
+        autoComplete="off"
         disabled={busy}
         aria-label="Choose example dataset"
         onChange={(event) =>
